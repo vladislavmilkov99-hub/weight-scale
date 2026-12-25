@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guess the weight</title>
+<meta name="description" content="A needle scale for iPhones with 3D Touch: rest a metal spoon on the screen and weigh small things. With a guess-the-weight game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--blue:#1c46c4;--deep:#12309a;--ink:#101a3d;--red:#e5301f;--steel:#dfe3ea}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--blue);color:#fff;font:500 18px/1.3 "Barlow Condensed","Avenir Next Condensed",-apple-system,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column}
+nav{flex:none;display:flex;background:var(--deep)}
+button,select,input{font:600 19px/1 "Barlow Condensed","Avenir Next Condensed",-apple-system,sans-serif;border:0;border-radius:12px;height:48px;color:var(--ink);background:#fff;touch-action:manipulation}
+button{padding:0 20px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+nav button{flex:1;height:46px;padding:0;border-radius:0;background:none;color:#c9d5ff}
+nav button[aria-pressed=true]{color:#fff;background:var(--blue)}
+main{flex:1;display:flex;flex-direction:column;min-height:0}
+#dial{flex:1 1 46%;min-height:0;padding:8px 12px 0;touch-action:none}
+#big{font-size:68px;line-height:1.12;font-variant-numeric:tabular-nums}
+#dial svg{pointer-events:none;display:block;width:100%;height:100%}
+#panel{flex:1 1 54%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:6px 16px 14px;text-align:center}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:700}
+p{margin:0;max-width:32em}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.go{background:var(--red);color:#fff;min-width:150px}
+.quiet{background:var(--deep);color:#fff}
+.step{width:56px;padding:0;font-size:26px}
+#plate{flex:1 1 150px;min-height:110px;max-height:230px;width:100%;max-width:420px;position:relative;touch-action:none;cursor:pointer}
+#plate svg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#plate{flex-shrink:1}.live #plate{min-height:76px;flex-basis:96px}.live #panel{gap:6px;padding-top:0}
+.big #dial{flex:0 0 27%}.big #panel{flex:1 1 0;gap:6px;padding-top:0}.big #plate{max-height:none;max-width:none;flex:1 1 0;border-radius:16px;background:var(--deep)}
+.big #plate svg{display:none}
+#dots i{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:4px solid #fff;pointer-events:none}
+ol{margin:0;padding-left:1.3em;text-align:left;max-width:30em}ol li{display:list-item;font-size:17px;padding:2px 0}
+body:not(.weighing) #plate{display:none}
+ul{list-style:none;margin:0;padding:0;width:100%;max-width:400px}
+li{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:20px;text-align:left}
+li i{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid #fff}
+li span{flex:1}
+select,input{padding:0 12px}
+input{width:110px}
+label{display:flex;gap:8px;align-items:center}
+@media(min-width:760px) and (orientation:landscape){main{flex-direction:row}#dial,#panel{flex:1 1 50%}#dial{padding:24px}}
+@media(max-height:560px){h1{font-size:26px}#big{font-size:50px}.live #dial{flex-basis:36%}p{font-size:16px}#panel{gap:7px}}
+</style>
+</head>
+<body>
+<nav aria-label="Mode">
+  <button id="tab-scale" type="button">Live</button>
+  <button id="tab-tray" type="button">Objects</button>
+  <button id="tab-play" type="button">Game</button>
+  <button id="tab-tune" type="button">Calibrate</button>
+</nav>
+<main>
+  <div id="dial" tabindex="-1"><svg id="face" viewBox="0 0 320 320" aria-hidden="true"></svg></div>
+  <section id="panel">
+    <div id="top"></div>
+    <div id="plate" aria-label="Weighing spot"><svg viewBox="0 0 400 180">
+      <defs><linearGradient id="st" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#b9c0cd"/></linearGradient></defs>
+      <ellipse cx="200" cy="96" rx="150" ry="82" fill="#12309a"/>
+      <ellipse cx="200" cy="88" rx="150" ry="82" fill="url(#st)"/>
+      <ellipse cx="200" cy="88" rx="132" ry="70" fill="#dfe3ea"/>
+      <g id="hint"><path d="M232 82 L392 62 Q400 66 393 72 L236 98Z" fill="#a4adbd"/>
+      <ellipse cx="200" cy="90" rx="46" ry="31" fill="#a4adbd"/><ellipse cx="197" cy="87" rx="37" ry="23" fill="#c7cdd8"/></g>
+      <g id="pad" style="display:none"><rect x="118" y="44" width="164" height="92" rx="10" fill="#c7cdd8" stroke="#a4adbd" stroke-width="3"/>
+      <circle cx="160" cy="108" r="13" fill="#1c46c4"/><rect x="205" y="58" width="58" height="40" rx="3" fill="#fff"/><circle cx="234" cy="78" r="13" fill="#e8c35a"/></g>
+      <g id="load"></g>
+      <circle id="ring" cx="200" cy="90" r="60" fill="none" stroke="#e5301f" stroke-width="4" stroke-dasharray="377" stroke-dashoffset="377" transform="rotate(-90 200 90)"/>
+    </svg></div>
+    <div id="act" class="row"></div>
+    <div id="dots"></div>
+  </section>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const COLORS = ['#e5301f', '#f0a400', '#1c46c4', '#8a2fb5'];
+const COINS = { e2: ['€2 coins', 8.5], e1: ['€1 coins', 7.5], c50: ['50 cent coins', 7.8], phone: ['iPhone 7 Plus', 188], own: ['Something else', 0] };
+// The Mac app shows this same page and calls trackpad() with each contact's grams, so there it
+// behaves like the phone: no click to hold, and trays work.
+const native = !!window.NATIVE_SCALE;
+const mac = !native && /Mac/.test(navigator.platform) && !navigator.maxTouchPoints;   // iPads also say Mac, but have touch points
+const macBlind = mac && MouseEvent.WEBKIT_FORCE_AT_MOUSE_DOWN === undefined;   // only Safari passes trackpad pressure on
+const LINK = location.href.split(/[?#]/)[0];
+// Grams per unit of force before calibration. The phone figure is the commonly reported limit;
+// the trackpad one is a placeholder that fills the dial, so the page calls it an estimate.
+// The numbers on the dial. The Mac's trackpad goes far past the phone's screen, so its dial ends at
+// 3.5 kg, the most the author of TrackWeight reports weighing on one, and gives light things more
+// room: the needle turns equally far from each number to the next.
+const MARKS = native ? [0, 100, 200, 500, 1000, 2000, 3000, 3500] : [0, 50, 100, 150, 200, 250, 300, 350];
+const MAX = MARKS[MARKS.length - 1];
+const DEFAULT_K = mac ? 120 : 385;
+const FULL = mac ? 3 : 1;               // Safari on a Mac counts 1 at a click, 2 at a force click, 3 at most
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const load = () => { try { return JSON.parse(localStorage.getItem('guess-weight')) || {}; } catch (e) { return {}; } };
+const saved = load();
+const save = o => { Object.assign(saved, o); try { localStorage.setItem('guess-weight', JSON.stringify(saved)); } catch (e) {} };
+
+const KEY = native ? 'kn' : mac ? 'km' : 'k';           // each device keeps its own calibration
+let K = saved[KEY] > 0 ? saved[KEY] : DEFAULT_K;
+// Force shared between several feet does not add up quite like one contact, so a tray has its own calibration.
+const perForce = () => demo ? 385 : !native && forces.length > 1 && saved.kt > 0 ? saved.kt : K;   // pretend coins ignore any calibration
+const T = native ? 'The trackpad' : 'The screen';
+const TABS = ['scale', 'tray', 'play', 'tune'];
+$('tab-tray').hidden = mac;            // Safari on a Mac needs a held click, so a tray cannot work there
+let tab = 'scale', phase = 'check', pressureOK = native, demo = false;
+let players = clamp(saved.players | 0, 1, 4) || 1, scores = [0, 0, 0, 0], guesses = [], turn = 0, guess = 50, round = 1;
+let ref = { coin: mac ? 'phone' : 'e2', n: 5, grams: 50 };
+let result = 0, message = '', meas = null, tare = 0, wantZero = false, note = '', peak = 0, wasOn = false, offAt = 0;
+
+/* ---------- Pressure input ----------
+   Every touch that starts on the plate counts: a spoon handle that also touches the glass
+   carries part of the load, so the forces are added together. */
+let forces = [], presses = 0, seen = new Set(), sim = null, coinsOn = 0;
+const plate = $('plate');
+let spots = [], feet = 0;               // where each touch is, and how many there were at zero
+const read = e => {                     // all touches that began on a weighing surface, not only this event's target
+  const on = [...(e.touches || [])].filter(t => surfaces.includes(t.target));
+  spots = on.map(t => [t.clientX, t.clientY]);
+  forces = on.map(t => t.force || 0); forces.forEach(f => f > 0 && seen.add(f.toFixed(3))); };
+const opts = { passive: false };
+const surfaces = [plate, $('dial')];      // the live scale also reads presses on the dial itself
+for (const el of surfaces) for (const n of ['touchstart', 'touchmove', 'touchforcechange', 'touchend', 'touchcancel'])
+  el.addEventListener(n, e => {
+    if (el !== plate && phase !== 'live') return;
+    e.preventDefault(); read(e);
+    if (n === 'touchend' && phase === 'live' && !demo && !forces.length) { presses++; feltAnything(); }
+    if (n === 'touchend' && phase === 'check' && !forces.length) { presses++; checked(); }
+    if (n === 'touchend' && demo) simulate();
+  }, opts);
+for (const el of surfaces) el.addEventListener('click', () => { if (demo && (el === plate || phase === 'live')) simulate(); });
+function feltAnything() {               // after a few flat presses, say why the needle is not moving
+  if (seen.size >= 4) { pressureOK = true; if (note) { note = ''; render(); } }
+  else if (presses === 3) {
+    note = mac && framed ? 'No pressure is arriving. Safari can block it inside claude.ai. Open the downloaded copy of this page in Safari instead.'
+      : mac ? 'No pressure is arriving. In System Settings, Trackpad, turn on Force Click and haptic feedback.'
+      : 'No pressure is arriving. In Settings, Accessibility, Touch, 3D & Haptic Touch, turn on 3D Touch.';
+    render();
+  }
+}
+
+// Trackpad: Safari sends pressure only while a click is held, so a finger holds the click and
+// the object rests beside it. The pointer may drift off the plate, so the window tracks the hold.
+let held = false;
+// WebKit sends its force events to the top page only, never into a frame such as the one claude.ai
+// shows this page in. Two ways round that: a locked pointer gets them wherever it is, and ordinary
+// mouse moves also carry the latest force.
+const framed = window.top !== window;
+const unlock = () => { if (document.pointerLockElement) document.exitPointerLock(); };
+function lock(el) {
+  if (!mac || !framed || !el.requestPointerLock) return;
+  try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+document.addEventListener('pointerlockchange', () => { if (!held) unlock(); });   // released before the lock arrived
+addEventListener('mousemove', e => pull(e));
+// Called by the Mac app: a list of [x, y, grams], x and y from 0 to 1 with y counted from the top,
+// and the force on the whole trackpad. Foil under an object touches in several shifting places, so
+// the whole force is the weight and the places only tell a load from a finger.
+let told = false, whole = 0, resting = false, restSpot = null;
+// A bare object is counted only while something conductive presses elsewhere on the trackpad. So a
+// corner piece stays on it: a foil strip that runs to the Mac's metal, with a small weight on top.
+// Anything steady below this many grams is taken for the corner piece and becomes the zero.
+const CORNER = 100, CORNER_HOW = "Rest a finger lightly on the left or right edge of the trackpad and keep it there. For hands-free, use a foil strip from the edge to the MacBook's metal with a small weight on it.";
+// A finger does the same job but is never as still, so it gets a looser zero, and only at the edge:
+// elsewhere it is more likely to be steering the pointer.
+let zeroed = false, finger = false, edge = false;
+const loadNow = () => (force() - tare) * DEFAULT_K;      // grams the trackpad reports above the zero
+function findZero() {                   // the steady force of a corner piece or a finger, else null
+  const s = steady(800); if (s !== null) { finger = false; return s; }
+  const v = edge ? average(1000) : null;
+  if (!v || v.mean * DEFAULT_K > CORNER || v.spread * DEFAULT_K > 15) return null;
+  finger = true; return v.mean;
+}
+window.trackpad = (list, total = 0) => {
+  if (demo) return;
+  const b = plate.getBoundingClientRect();
+  spots = list.map(([x, y]) => [b.left + x * b.width, b.top + y * b.height]);
+  forces = list.map(t => Math.max(0, t[2]) / DEFAULT_K);
+  whole = list.length ? Math.max(0, total) / DEFAULT_K : 0;
+  edge = list.length === 1 && (list[0][0] < .12 || list[0][0] > .88);
+  // A single contact that slides is a finger steering the pointer, not a load.
+  if (resting && spots.length === 1 && restSpot && Math.hypot(spots[0][0] - restSpot[0], spots[0][1] - restSpot[1]) > b.width * .06) {
+    resting = false;
+    if (loadNow() < 15) { zeroed = false; buf = []; }
+  }
+};
+function guard() {                      // while a load rests on the trackpad, the app drops the clicks it causes
+  const weighing = native && (phase === 'tray' || !!(meas && meas.step === 'object'));   // clicks from a landing object
+  if (!weighing || !forces.length) resting = false;
+  else if (!resting && (forces.length > 2 || phase === 'tray' && zeroed || steady(800) !== null)) { resting = true; restSpot = spots[0]; }
+  const on = weighing && resting;
+  if (on !== told) { told = on; try { webkit.messageHandlers.scale.postMessage(on); } catch (e) {} }
+}
+if (native) addEventListener('keydown', e => {
+  if (/INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.key === 'Escape') { e.preventDefault(); start(); }
+  if (e.key !== ' ') return;
+  e.preventDefault(); e.stopPropagation(); if (e.repeat) return;
+  const v = average(150);
+  if (phase === 'live' && v) { tare = v.mean; peak = 0; tock(660); render(); }
+  if (phase === 'tray' && v) { tare = v.mean; zeroed = true; tock(660); }
+}, true);
+let hover = 0;                          // time of the last pressure seen before the click itself
+const pull = e => { if (held && e.webkitForce > 0) { forces = [e.webkitForce]; seen.add(e.webkitForce.toFixed(3)); } };
+for (const el of surfaces) el.addEventListener('webkitmouseforcewillbegin', e => e.preventDefault());
+for (const el of surfaces) el.addEventListener('mousedown', e => {
+  if (native || e.button || demo || (el !== plate && phase !== 'live')) return;
+  e.preventDefault(); window.focus(); held = true; forces = [1]; pull(e); lock(el);
+});
+addEventListener('webkitmouseforcechanged', e => {
+  if (held) { e.preventDefault(); pull(e); }
+  else if (mac && phase === 'live' && !demo) { forces = e.webkitForce > 0 ? [e.webkitForce] : []; hover = performance.now(); }
+});
+addEventListener('mouseup', () => {
+  if (!held) return;
+  held = false; forces = []; unlock();
+  if (phase === 'check') { presses++; checked(); }
+  if (phase === 'live') { presses++; feltAnything(); }
+  if (mac && meas && meas.step === 'object') { meas.step = 'spoon'; note = 'You let go, so hold the click again. '; render(); }
+});
+addEventListener('blur', () => { if (held) { held = false; forces = []; } });
+// A finger is never as still as a spoon, so on the Mac the free hand says when to read.
+const spaceNow = () => mac && !demo && (meas || phase === 'live');
+addEventListener('keydown', e => {
+  if (e.key !== ' ' || !spaceNow()) return;
+  e.preventDefault(); e.stopPropagation(); if (!e.repeat) mark();
+}, true);
+addEventListener('keyup', e => { if (e.key === ' ' && spaceNow()) { e.preventDefault(); e.stopPropagation(); } }, true);
+function mark() {
+  const v = average(600);
+  if (!v) { note = 'Hold the click for a second first. '; render(); return; }
+  if (phase === 'live') { tare = v.mean; peak = 0; note = ''; tock(660); render(); return; }
+  if (v.spread > .3) { note = 'Too wobbly. Hold still and press Space again. '; render(); return; }
+  note = '';
+  if (meas.step === 'spoon') { tare = v.mean; meas.step = 'object'; tock(660); render(); return; }
+  if (v.mean - tare < .02) { note = 'No extra weight felt. Keep the same finger pressure and press Space again. '; render(); return; }
+  const m = meas; meas = null; m.done(v.mean - tare);
+}
+const contact = () => demo ? sim !== null : forces.length > 0;
+const force = () => demo ? (sim || 0) + (sim ? Math.sin(performance.now() / 90) * .0006 : 0) : whole || forces.reduce((a, b) => a + b, 0);
+
+function checked() {
+  if (pressureOK) return;
+  if (seen.size >= 4) { pressureOK = true; setTimeout(start, 350); }
+  else if (presses >= 3) { phase = 'nopressure'; render(); }
+}
+function simulate() {                   // the demo drops a spoon, then real coin weights
+  if (sim === null) sim = .1;
+  else if (tab === 'scale') coinsOn++;
+  else if (meas && meas.step === 'object' && !coinsOn) coinsOn = 2 + Math.floor(Math.random() * 22);
+  if (sim !== null) sim = .1 + coinsOn * 8.5 / perForce();
+  drawLoad();
+}
+function drawLoad() {
+  $('load').innerHTML = demo ? Array.from({ length: Math.min(coinsOn, 12) }, (_, i) =>
+    `<ellipse cx="${198 + i % 3 * 5 - 5}" cy="${88 - i * 5}" rx="17" ry="8" fill="#e8c35a" stroke="#8d97a8" stroke-width="3"/>`).join('') : '';
+}
+
+/* ---------- Finding a steady reading ---------- */
+let buf = [];
+function steady(ms) {                   // mean force once it holds still for ms, else null
+  const now = performance.now(), w = buf.filter(b => b.t > now - ms);
+  if (w.length < 8 || !buf.length || buf[0].t > now - ms || w.some(b => !b.on)) return null;
+  const v = w.map(b => b.f), lo = Math.min(...v), hi = Math.max(...v);
+  return hi - lo < Math.max(.006, hi * .03) ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+function average(ms) {                 // mean and spread of the last ms, if contact never broke
+  const now = performance.now(), w = buf.filter(b => b.t > now - ms);
+  if (w.length < 8 || buf[0].t > now - ms || w.some(b => !b.on)) return null;
+  const v = w.map(b => b.f);
+  return { mean: v.reduce((a, b) => a + b, 0) / v.length, spread: Math.max(...v) - Math.min(...v) };
+}
+function measure(done) { meas = { step: native && !demo ? 'lift' : 'spoon', done };
+  buf = []; tare = 0; note = ''; sim = null; coinsOn = 0; drawLoad(); }
+function tick() {
+  const now = performance.now(), on = contact(), f = force();
+  buf.push({ t: now, f, on });
+  while (buf.length && buf[0].t < now - 2500) buf.shift();
+  let prog = 0;
+  if (phase === 'check') prog = Math.min(1, f / FULL);
+  const byHand = mac && !demo, max = demo ? 1 : native ? 100 : FULL;   // the app's readings do not top out at the phone's limit
+  if (byHand && meas) {
+    if (on && f >= max * .99) { meas = null; phase = 'heavy'; render(); }
+    else prog = on ? (average(600) ? .7 : .3) : 0;
+  } else if (meas && meas.step === 'lift') {     // the finger that pressed the button has to leave first
+    if (!on) { meas.step = 'spoon'; buf = []; }
+  } else if (meas && meas.step === 'spoon') {
+    const s = native ? findZero() : steady(1000);
+    if (s !== null && native && s * DEFAULT_K > CORNER) { const m = meas; meas = null; m.done(s); }   // the object itself is on foil
+    else if (s !== null) { tare = s; meas.step = 'object'; buf = []; tock(660); render(); }
+    else if (on) prog = .25;
+  } else if (meas && f >= max * .985 && on) {
+    meas = null; phase = 'heavy'; render();
+  } else if (meas && on && f < tare - .006) {   // zeroed while a hand still pushed on the spoon
+    const s = steady(700); if (s !== null) tare = s;
+  } else if (meas && on && (f - tare) * perForce() > (native && finger ? 15 : 2.5)) {
+    prog = steady(500) !== null ? .7 : .3;
+    const s = steady(1500);
+    if (s !== null) { const m = meas; meas = null; m.done(s - tare); }
+  }
+  if (phase === 'live') {
+    if (!held && !demo && mac && on && now - hover > 1000) forces = [];
+    if (on && !wasOn) { if (!tare) peak = 0; }
+    if (!on && wasOn) offAt = now;
+    wasOn = on;
+    if (!on && tare && now - offAt > (mac || native ? 0 : 3000)) { tare = 0; render(); }   // a spoon may lose contact for a moment
+    if (wantZero && on) { const s = steady(300); if (s !== null) { tare = s; wantZero = false; peak = 0; tock(660); render(); } }
+    const g = on ? Math.max(0, (f - tare) * perForce()) : 0;
+    peak = Math.max(peak, g); target = g;
+    prog = on ? Math.min(1, native ? f : f / max) : 0;
+    $('big').textContent = Math.round(g) + (on && f >= max * .985 ? '+ g' : ' g');
+    $('peak').textContent = `Hardest press ${Math.round(peak)} g. ${native ? `Trackpad reports ${Math.round(f * DEFAULT_K)} g.` : `Sensor ${f.toFixed(2)} of ${max}.`}`;
+  }
+  if (phase === 'tray' && native) {
+    if (on) offAt = now;
+    else if (now - offAt > 400) { tare = 0; zeroed = false; }
+    if (on && !zeroed) {
+      const s = findZero();
+      if (s !== null) { tare = s * DEFAULT_K > CORNER ? 0 : s; zeroed = true; tock(660); }
+    } else if (on && (f - tare) * DEFAULT_K < 2) {   // nothing on it: the zero follows small drift, and any drop
+      const s = steady(600); if (s !== null) tare = s;
+    }
+    if (on && zeroed && finger && Math.abs(loadNow()) < 15) { const v = average(600); if (v) tare = v.mean; }
+    const g = on && zeroed ? Math.max(0, (f - tare) * perForce()) : 0;
+    target = g;
+    $('big').textContent = on && zeroed ? Math.round(g) + ' g' : '– g';
+    $('state').textContent = !on ? CORNER_HOW : !zeroed ? 'Hold on, setting zero.'
+      : finger ? (g >= 15 ? 'Keep the finger just as light. Space sets zero.' : 'Ready. Keep the finger there and set your object on the trackpad.')
+      : g >= 2 ? 'Hands off for a true reading. Space sets zero.'
+      : tare * DEFAULT_K < 5 ? 'Ready, but a heavier corner piece may read truer.' : 'Ready. Put your object straight on the trackpad.';
+  } else if (phase === 'tray') {
+    const n = forces.length;
+    if (on && !wasOn) wasOn = true;
+    if (!on && wasOn) { wasOn = false; offAt = now; }
+    if (!on && tare && now - offAt > 5000) { tare = 0; feet = 0; }   // long enough to put a knocked tray back
+    if (on && (!tare || wantZero)) { const s = steady(1000); if (s) { tare = s; feet = n; wantZero = false; tock(660); } }
+    const odd = on && tare && n !== feet, g = on && tare && !odd ? Math.max(0, (f - tare) * perForce()) : 0;
+    target = g;
+    $('big').textContent = !tare || odd || !on ? '– g' : Math.round(g) + (forces.some(v => v >= max * .985) ? '+ g' : ' g');
+    $('state').textContent = !on ? (tare ? `${T} lost the tray. Set it back down.` : 'Set the empty tray in the box.')
+      : f === 0 ? `${T} sees the tray but feels no weight yet.`
+      : odd ? `Only ${n} of ${feet} feet felt. Nudge the tray, then press Zero if it stays.`.replace('Only ' + n + ' of ' + feet, n < feet ? `Only ${n} of ${feet}` : `${n} instead of ${feet}`)
+      : !tare ? `${n} ${n === 1 ? 'foot' : 'feet'} felt. Hold on, setting zero.` : 'Ready. Put any object on the tray.';
+  }
+  const showDots = document.body.classList.contains('big') ? spots : [];
+  $('dots').innerHTML = showDots.map(([x, y]) => `<i style="left:${x}px;top:${y}px"></i>`).join('');
+  $('ring').setAttribute('stroke-dashoffset', 377 * (1 - prog));
+}
+
+/* ---------- Dial ---------- */
+const STEP = 300 / (MARKS.length - 1);  // degrees between two numbers
+const angle = g => {
+  const i = Math.max(1, MARKS.findIndex(m => m >= clamp(g, 0, MAX)));
+  return -150 + STEP * (i - 1 + (clamp(g, 0, MAX) - MARKS[i - 1]) / (MARKS[i] - MARKS[i - 1]));
+};
+const grams = a => {                    // the other way: a turn of the needle to grams
+  const t = (clamp(a, -150, 150) + 150) / STEP, i = Math.min(MARKS.length - 2, Math.floor(t));
+  const g = MARKS[i] + (t - i) * (MARKS[i + 1] - MARKS[i]), tidy = g > 1000 ? 50 : g > 200 && native ? 10 : 1;
+  return Math.round(g / tidy) * tidy;
+};
+const TICKS = MARKS.flatMap((m, i) => { // each gap is cut into ten, or six where that gives round numbers
+  const gap = MARKS[i + 1] - m, parts = gap === 300 ? 6 : 10;
+  return gap ? Array.from({ length: parts }, (_, j) => [m + gap * j / parts, j]) : [[m, 0]];
+});
+const at = (g, r) => { const a = (angle(g) - 90) * Math.PI / 180; return [160 + r * Math.cos(a), 160 + r * Math.sin(a)]; };
+let s = '<circle cx="160" cy="166" r="150" fill="#12309a"/><circle cx="160" cy="160" r="150" fill="#dfe3ea"/><circle cx="160" cy="160" r="141" fill="#fff"/>';
+for (const [g, j] of TICKS) {
+  const big = j === 0, [x1, y1] = at(g, 134), [x2, y2] = at(g, big ? 116 : j % 2 ? 128 : 124);
+  s += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#101a3d" stroke-width="${big ? 4 : 1.5}"/>`;
+  if (big) { const [x, y] = at(g, native && g >= 1000 ? 93 : 97); s += `<text x="${x}" y="${y + 8}" text-anchor="middle" font-size="${native ? 22 : 24}" font-weight="600" fill="#101a3d">${g}</text>`; }
+}
+s += `<g id="marks"></g><text id="read" x="160" y="218" text-anchor="middle" font-size="42" font-weight="700" fill="#101a3d"></text>
+<g id="needle"><path d="M155 186 L158.5 44 L161.5 44 L165 186Z" fill="#e5301f"/></g><circle cx="160" cy="160" r="13" fill="#101a3d"/><circle cx="160" cy="160" r="5" fill="#dfe3ea"/>`;
+$('face').innerHTML = s;
+let pos = 0, vel = 0, target = 0, lastTick = 0;
+function spin() {                       // a springy needle that overshoots like a real one
+  if (calm) pos = target;
+  else if (phase === 'live' || phase === 'tray') { vel = 0; pos += (target - pos) * .55; }   // no spring here: follow the finger
+  else { vel = (vel + (target - pos) * (phase === 'result' ? .012 : .05)) * (phase === 'result' ? .93 : .75); pos += vel; }
+  $('needle').setAttribute('transform', `rotate(${angle(pos)} 160 160)`);
+  const show = phase === 'guess' ? guess : phase === 'result' ? (settled() ? result : Math.round(clamp(pos, 0, 9999))) : null;
+  $('read').textContent = show === null ? '' : show + ' g';
+  if (phase === 'result' && !settled() && Math.abs(angle(pos) - lastTick) > 8.5) { lastTick = angle(pos); tock(240, .03); }
+}
+const settled = () => performance.now() - resultAt > (calm ? 0 : 1900);
+let resultAt = 0, revealed = false;
+
+const dial = $('dial');
+let turning = false;
+function setGuess(v) { guess = clamp(Math.round(v), 1, MAX); target = guess; dial.setAttribute('aria-valuenow', guess); dial.setAttribute('aria-valuetext', guess + ' grams'); }
+function point(x, y) {
+  const b = $('face').getBoundingClientRect();
+  let a = Math.atan2(y - b.top - b.height / 2, x - b.left - b.width / 2) * 180 / Math.PI + 90;
+  if (a > 180) a -= 360;
+  setGuess(grams(a));
+}
+const drag = e => { if (phase !== 'guess') return; e.preventDefault(); const t = e.targetTouches[0]; if (t) point(t.clientX, t.clientY); };
+dial.addEventListener('touchstart', drag, opts); dial.addEventListener('touchmove', drag, opts);
+dial.addEventListener('mousedown', e => { if (phase === 'guess') { turning = true; point(e.clientX, e.clientY); } });
+addEventListener('mousemove', e => { if (turning && phase === 'guess') point(e.clientX, e.clientY); });
+addEventListener('mouseup', () => { turning = false; });
+dial.addEventListener('keydown', e => {
+  const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+  if (d && phase === 'guess') { e.preventDefault(); setGuess(guess + d); }
+});
+
+/* ---------- Sound ---------- */
+let ac;
+function wake() {
+  if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); }
+  if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+}
+for (const n of ['touchend', 'click']) document.addEventListener(n, wake, true);
+function tock(hz, len = .12, vol = .25) {
+  if (!ac || ac.state !== 'running') return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = 'triangle'; o.frequency.value = hz; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len);
+}
+
+/* ---------- Screens ---------- */
+// Safari may not send clicks while a spoon is holding another touch, so buttons listen to touchend.
+function tap(el, fn) {
+  el.addEventListener('touchend', e => {
+    e.preventDefault(); wake();
+    const t = e.changedTouches[0], b = el.getBoundingClientRect();
+    if (t.clientX >= b.left && t.clientX <= b.right && t.clientY >= b.top && t.clientY <= b.bottom) fn();
+  }, opts);
+  el.addEventListener('click', fn);
+}
+function screen(top, buttons, weighing) {
+  document.body.classList.toggle('weighing', !!weighing);
+  document.body.classList.toggle('live', phase === 'live');
+  document.body.classList.toggle('big', !mac && !demo && ['tray', 'weigh', 'tuning'].includes(phase));
+  $('top').innerHTML = top;
+  $('act').replaceChildren(...buttons.map(([id, text, cls, fn]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = text; b.className = cls; 
+    if (id === 'less') b.setAttribute('aria-label', 'One gram less');
+    if (id === 'more') b.setAttribute('aria-label', 'One gram more');
+    tap(b, fn); return b;
+  }));
+}
+const who = i => players > 1 ? 'Player ' + (i + 1) : 'You';
+const dot = i => `<i style="background:${COLORS[i]}"></i>`;
+
+function start() {                      // first screen of the current tab
+  meas = null; wantZero = false; target = 0; revealed = false; $('marks').innerHTML = '';
+  if (tab === 'play') { phase = 'guess'; guesses = []; turn = 0; setGuess(50); }
+  if (tab === 'scale') { phase = 'live'; tare = 0; peak = 0; wasOn = false; note = ''; presses = 0; buf = []; sim = null; coinsOn = 0; drawLoad(); }
+  if (tab === 'tune') phase = 'tune';
+  if (tab === 'tray') { phase = 'tray'; demo = false; sim = null; tare = 0; feet = 0; zeroed = false; wasOn = false; buf = []; }
+  if (mac && !demo && pressureOK && !saved.km && tab !== 'tune') { tab = 'tune'; phase = 'tune'; target = 0; }   // no sensible default for a trackpad
+  if (macBlind && !demo) phase = 'wrongbrowser';
+  else if (!pressureOK && !demo && tab !== 'scale' && tab !== 'tray') { phase = seen.size < 4 && presses >= 3 ? 'nopressure' : 'check'; target = 0; }
+  render();
+}
+function lockGuess() {
+  guesses[turn] = guess; turn++;
+  if (turn < players) { setGuess(50); render(); return; }
+  phase = 'weigh'; target = 0;
+  measure(d => {
+    result = Math.max(1, Math.round(d * perForce())); phase = 'result'; resultAt = performance.now(); revealed = false;
+    target = result; lastTick = -150; render();
+  });
+  render();
+}
+const errs = () => guesses.map(g => Math.abs(g - result));
+function reveal() {
+  revealed = true;
+  const e = errs(), best = Math.min(...e);
+  if (players > 1) e.forEach((d, i) => { if (d === best) scores[i]++; });
+  $('marks').innerHTML = guesses.map((g, i) => { const [x, y] = at(g, 134); return `<circle cx="${x}" cy="${y}" r="9" fill="${COLORS[i]}" stroke="#101a3d" stroke-width="2.5"/>`; }).join('');
+  tock(880, .5); setTimeout(() => tock(1175, .8), 130);
+  render();
+}
+function verdict() {
+  const e = errs(), best = Math.min(...e), win = e.map((d, i) => d === best ? i : -1).filter(i => i >= 0);
+  if (players === 1) {
+    const pct = best / result;
+    return best === 0 ? 'Dead on!' : pct <= .1 ? `So close, ${best} g off` : `${best} g too ${guesses[0] > result ? 'heavy' : 'light'}`;
+  }
+  return win.length > 1 ? 'A tie for closest' : `${who(win[0])} is closest`;
+}
+function calibrated(d) {
+  const k = refGrams() / d;
+  if (!native && forces.length > 1 && k > 100 && k < 2000) { save({ kt: k }); phase = 'tuned'; }
+  else if (mac ? k > 10 && k < 5000 : k > 150 && k < 900) { K = k; save({ [KEY]: k }); phase = 'tuned'; } else phase = 'badtune';
+  render();
+}
+const refGrams = () => ref.coin === 'own' ? ref.grams : ref.coin === 'phone' ? 188 : ref.n * COINS[ref.coin][1];
+
+function render() {
+  for (const t of TABS) $('tab-' + t).setAttribute('aria-pressed', t === tab);
+  if (phase === 'guess') { dial.setAttribute('role', 'slider'); dial.tabIndex = 0; dial.setAttribute('aria-label', 'Your guess in grams'); dial.setAttribute('aria-valuemin', 1); dial.setAttribute('aria-valuemax', MAX); }
+  else { dial.removeAttribute('role'); dial.tabIndex = -1; }
+  const demoTag = demo ? '<p>Demo with pretend coins.</p>' : '';
+  const leave = demo ? [['leave', 'Leave demo', 'quiet', () => { demo = false; sim = null; coinsOn = 0; drawLoad(); presses = 0; seen.clear(); start(); }]] : [];
+  const bare = phase === 'live' && !tare && !demo || phase === 'check';   // finger only, so no spoon or object drawn
+  $('hint').style.display = mac && !demo || bare ? 'none' : ''; $('pad').style.display = mac && !demo && !bare ? '' : 'none';
+  const start2 = ['demo', 'Try the demo', 'quiet', () => { demo = true; start(); }];
+
+  if (phase === 'check') screen(mac ? '<h1>Click the plate and press harder</h1><p>Hold the click on the trackpad and slowly push. This checks that Safari can feel it.</p>'
+    : '<h1>Press the plate, softly then hard</h1><p>This checks that your screen can feel weight. Use a finger for now.</p>', [start2], true);
+  if (phase === 'nopressure') screen(mac ? `<h1>No pressure reading</h1><p>On a Mac this only works in Safari, with a built-in Force Touch trackpad. ${framed ? 'Safari can also block it inside claude.ai, so try the downloaded copy of this page.' : 'In System Settings, Trackpad, keep Force Click and haptic feedback on.'}</p>`
+    : '<h1>No pressure reading</h1><p>On an iPhone 6s to XS, open Settings, Accessibility, Touch, 3D &amp; Haptic Touch and turn 3D Touch on. Other phones cannot feel weight.</p>',
+    [['again', 'Check again', 'go', () => { presses = 0; seen.clear(); start(); }], start2]);
+
+  if (phase === 'guess') {
+    const total = scores.slice(0, players);
+    screen(`<h1>${players > 1 ? who(turn) + ', how heavy is it?' : 'How heavy is it?'}</h1><p>${mac && !demo ? 'Pick something small enough for the trackpad' : native ? 'Pick something that fits on the trackpad' : 'Pick something light that fits your spoon or tray'}, then turn the needle to your guess.${players > 1 && Math.max(...total) ? ' Score ' + total.join(' to ') + '.' : ''}</p>${demoTag}`,
+      [['less', '−', 'step', () => setGuess(guess - 1)], ['lock', 'Lock my guess', 'go', lockGuess], ['more', '+', 'step', () => setGuess(guess + 1)],
+       ...(turn ? [] : [['players', players === 1 ? '1 player' : players + ' players', 'quiet', () => { players = players % 4 + 1; scores = [0, 0, 0, 0]; save({ players }); render(); }]]), ...(turn ? [] : leave)]);
+  }
+  if (phase === 'weigh' || phase === 'tuning') {
+    const spoon = !meas || meas.step !== 'object', thing = phase === 'tuning' ? 'the ' + (ref.coin === 'own' ? 'known weight' : ref.coin === 'phone' ? 'iPhone 7 Plus' : ref.n + ' ' + COINS[ref.coin][0]) : 'the object';
+    screen(demo ? `<h1>${spoon ? 'Tap the plate to add a spoon' : 'Tap again to add coins'}</h1>`
+      : mac ? (spoon ? `<h1>Hold a click on the plate</h1><p>${note}Press just hard enough to keep the click down. With your other hand, press Space.</p>`
+        : `<h1>Add ${thing}, then press Space</h1><p>${note}Set it on a slip of paper beside your finger. Keep holding the click just as before.</p>`)
+      : spoon ? '<h1>' + (native ? 'Touch the edge of the trackpad' : 'Set down the spoon or tray') + '</h1><p>' + (native ? CORNER_HOW + ' Wait for the beep.' : 'Phone flat, inside the box. Let go and wait for the beep.') + '</p>'
+      : native ? `<h1>Now weigh ${thing}</h1><p>Set ${phase === 'tuning' && ref.coin !== 'phone' && ref.coin !== 'own' ? 'them' : 'it'} down straight on the trackpad and let go. A finger on the edge stays where it is.</p>`
+      : `<h1>Now add ${thing}</h1><p>Lower it gently, then hands off.</p>`,
+      [...(spoon || demo || mac || native ? [] : [['rezero', 'Zero again', 'quiet', () => { meas.step = 'spoon'; buf = []; render(); }]]),
+       ['cancel', 'Start over', 'quiet', () => phase === 'tuning' ? start() : (guesses = [], start())]], true);
+  }
+  if (phase === 'heavy') screen(mac ? '<h1>That is the most it can feel</h1><p>Press more lightly with your finger, or try something lighter.</p>' : `<h1>Too heavy for the screen</h1><p>Take it off. The screen stops feeling extra weight at about ${Math.round(K / 5) * 5} g, spoon included.</p>`, [['back', 'Try again', 'go', start]]);
+  if (phase === 'result') {
+    if (!revealed) screen('<h1>Weighing</h1>', []);
+    else {
+      const e = errs(), order = e.map((d, i) => i).sort((a, b) => e[a] - e[b]);
+      screen(`<h1>${verdict()}</h1>${demo ? `<p>It was ${coinsOn} €2 coins at 8.5 g each.</p>` : ''}`, [['next', 'Next object', 'go', () => { round++; start(); }]]);
+      const ul = document.createElement('ul');
+      ul.innerHTML = order.map(i => `<li>${dot(i)}<span>${who(i)} said ${guesses[i]} g</span>${players > 1 ? `<b>${scores[i]} ${scores[i] === 1 ? 'win' : 'wins'}</b>` : ''}</li>`).join('');
+      $('top').append(ul);
+    }
+  }
+  if (phase === 'wrongbrowser') screen(`<h1>Open this page in Safari</h1><p>This browser does not pass trackpad pressure to web pages, so the needle cannot move here. Safari on your MacBook does.</p><p>${LINK}</p>`,
+    [['copy', 'Copy the link', 'go', () => navigator.clipboard.writeText(LINK).then(() => { $('copy').textContent = 'Copied'; }, () => { $('copy').textContent = 'Copy it from above'; })], start2]);
+  if (phase === 'live') screen(`<h1 id="big">0 g</h1><p id="peak"></p><p>${note || (demo ? 'Demo: each tap adds a €2 coin.' : tare ? 'Zero is set. Now add the object.'
+      : (native ? 'Press anywhere on the trackpad. Space sets zero.' : mac ? 'Click and hold here, then push deeper.' : 'Press here, or rest a metal spoon here and tap Zero.') + (native || saved[KEY] ? '' : ' Estimate until calibrated.'))}</p>`,
+    [...((mac || native) && !demo ? [] : [['zero', 'Zero', 'quiet', () => { buf = []; wantZero = true; }]]), ...leave], true);
+
+  if (phase === 'tray') screen('<h1 id="big">– g</h1><p id="state"></p>',
+    native ? [] : [['zero', 'Zero', 'go', () => { buf = []; wantZero = true; }], ['how', 'Make the tray', 'quiet', () => { phase = 'trayhelp'; render(); }]], true);
+  if (phase === 'trayhelp') screen(`<h1>Make the tray</h1><ol>
+    <li>Cut three eraser feet, 9 mm wide and at least 5 mm tall.</li>
+    <li>Glue them under a light lid or card, 3 cm apart in a triangle.</li>
+    <li>Wrap the feet and underside in one smooth sheet of kitchen foil.</li>
+    <li>Tape a loose foil strip from the tray to the phone's bare metal back, or hold its end.</li></ol>`,
+    [['ready', 'Tray is ready', 'go', start], ['cal', 'Calibrate the tray', 'quiet', () => go('tune')]]);
+  if (phase === 'tune') {
+    screen(`<h1>Teach it with something you know</h1><p>${demo ? 'Calibration needs a real pressure screen, so it is off in the demo.' : mac ? 'Your iPhone 7 Plus weighs 188 g without a case. Coins work too.' : 'Coins have exact official weights. More coins give a better result.'}</p>`,
+      demo ? leave : [['begin', 'Start', 'go', beginTune], ...(saved[KEY] ? [['reset', 'Forget calibration', 'quiet', () => { K = DEFAULT_K; save({ [KEY]: 0 }); render(); }]] : [])]);
+    if (!demo) {
+      const row = document.createElement('div'); row.className = 'row'; row.style.marginTop = '12px';
+      row.innerHTML = `<select id="coin" aria-label="Known weight">${Object.entries(COINS).filter(([k]) => mac || native || k !== 'phone').map(([k, c]) => `<option value="${k}"${k === ref.coin ? ' selected' : ''}>${c[0]}</option>`).join('')}</select>
+        <label><span id="unit"></span><input id="amount" type="number" inputmode="numeric" min="1" max="${native ? MAX : 300}"></label><span id="sum"></span>`;
+      $('top').append(row);
+      const show = () => { const own = ref.coin === 'own'; $('unit').textContent = own ? 'Grams' : 'How many'; $('amount').parentNode.style.display = ref.coin === 'phone' ? 'none' : ''; $('sum').textContent = own ? '' : '= ' + +refGrams().toFixed(1) + ' g'; };
+      const fill = () => { $('amount').value = ref.coin === 'own' ? ref.grams : ref.n; show(); };
+      $('coin').addEventListener('change', e => { ref.coin = e.target.value; fill(); });
+      $('amount').addEventListener('input', e => { const v = clamp(+e.target.value || 1, 1, native ? MAX : 300); if (ref.coin === 'own') ref.grams = v; else ref.n = Math.min(30, Math.round(v)); show(); });
+      fill();
+    }
+  }
+  if (phase === 'tuned') screen(`<h1>Calibrated</h1><p>It now reads ${+refGrams().toFixed(1)} g for what you put on. ${mac ? 'A finger wobbles, so expect rougher results than on the phone.' : native ? 'Calibrate again any time from this tab.' : 'Do this again if you change the 3D Touch sensitivity in Settings.'}</p>`,
+    [['toplay', 'Play', 'go', () => go('play')], ['toscale', 'Open the scale', 'quiet', () => go('scale')]]);
+  if (phase === 'badtune') screen(`<h1>That reading looks off</h1><p>${mac ? 'Keep the same finger pressure throughout and try again.' : `Check the count, ${native ? 'keep your hands off' : 'keep the spoon handle off the glass'} and try again.`} Your old setting is unchanged.</p>`, [['retry', 'Try again', 'go', () => { phase = 'tune'; render(); }]]);
+}
+function beginTune() { phase = 'tuning'; target = 0; if (document.activeElement) document.activeElement.blur(); measure(calibrated); render(); }
+function go(t) { tab = t; start(); }
+for (const t of TABS) tap($('tab-' + t), () => go(t));
+
+addEventListener('focusout', () => scrollTo(0, 0));   // iOS can leave the page shifted after the keyboard
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { forces = []; buf = []; } });
+function frame() {
+  requestAnimationFrame(frame);
+  tick(); guard(); spin();
+  if (phase === 'result' && !revealed && settled()) reveal();
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ tab, players, scores, round, pressureOK, demo }));
+const boot = d => {
+  if (d && d.scores) ({ tab, players, scores, round, pressureOK, demo } = d);
+  start(); requestAnimationFrame(frame);
+};
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+}
+</script>
+</body>
+</html>
