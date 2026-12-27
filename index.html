@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Weight scale</title>
-<meta name="description" content="A needle scale for iPhones with 3D Touch: press the block, or rest a metal spoon on it and weigh small things.">
+<meta name="description" content="A needle scale for iPhones with 3D Touch: press the block, or rest a metal spoon on it and weigh small things. On a MacBook it shows how hard you press the trackpad.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <!-- Runs on old iPhones, so everything here sticks to JavaScript and CSS that Safari has had since iOS 10. -->
@@ -35,11 +35,11 @@ button+button{margin-left:10px;background:#12309a;color:#fff}
 <p id="foot"></p>
 <script>
 // Separate from the scale, so that even a syntax error in it is shown on the page.
-var VERSION = 'v2';
+var VERSION = 'v3';
 var IOS = (/OS (\d+[_\d]*) like Mac/.exec(navigator.userAgent) || [])[1];
 IOS = IOS ? 'iOS ' + IOS.replace(/_/g, '.') : '';
 var SAFARI = (/Version\/([\d.]+)/.exec(navigator.userAgent) || [])[1];
-if (IOS && SAFARI) IOS += ', Safari ' + SAFARI;
+if (SAFARI) IOS += (IOS ? ', ' : '') + 'Safari ' + SAFARI;
 function oops(text) {
   var el = document.getElementById('oops');
   el.style.display = 'block';
@@ -54,10 +54,17 @@ setTimeout(function () { if (!window.running) oops('the scale did not start'); }
   function $(id) { return document.getElementById(id); }
   function now() { return Date.now(); }
 
-  var MAX = 350, DEFAULT_K = 385;       // 385 g is the commonly reported limit of the 3D Touch screen
-  var KEY = 'weight-scale-k', K = DEFAULT_K;
-  try { K = +localStorage.getItem(KEY) || DEFAULT_K; } catch (e) {}
-  function keep(k) { K = k; try { localStorage.setItem(KEY, k); } catch (e) {} }
+  // On a MacBook only Safari passes on trackpad pressure, and mostly while a click is held.
+  // iPads also call themselves Mac, but have touch points.
+  var MAC = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints;
+  var BLIND = MAC && window.MouseEvent.WEBKIT_FORCE_AT_MOUSE_DOWN === undefined;
+  var LIMIT = MAC ? 3 : 1;              // Safari on a Mac counts 1 at a click, 2 at a force click, 3 at most
+  // Grams per unit of force before it is set with a known weight. 385 g is the commonly reported limit of
+  // the 3D Touch screen. The trackpad figure only fills the dial, so the page calls those grams a guess.
+  var MAX = 350, DEFAULT_K = MAC ? 120 : 385;
+  var KEY = MAC ? 'weight-scale-mac-k' : 'weight-scale-k', K = DEFAULT_K, set = false;
+  try { K = +localStorage.getItem(KEY) || DEFAULT_K; set = K !== DEFAULT_K; } catch (e) {}
+  function keep(k) { K = k; set = true; try { localStorage.setItem(KEY, k); } catch (e) {} }
 
   /* ---------- Dial ---------- */
   function angle(g) { return -80 + 160 * Math.min(MAX, Math.max(0, g)) / MAX; }
@@ -91,7 +98,36 @@ setTimeout(function () { if (!window.running) oops('the scale did not start'); }
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { touches = []; buf = []; } });
+  /* Trackpad. A finger holds the click, and the pointer may drift off the block meanwhile. */
+  var held = false, hover = 0, hoverAt = 0, low = 9, high = 0;
+  function pull(e) {
+    if (!(e.webkitForce > 0)) return;
+    if (held) { touches = [{ force: e.webkitForce }]; low = Math.min(low, e.webkitForce); high = Math.max(high, e.webkitForce); }
+    else if (e.type === 'webkitmouseforcechanged') { hover = e.webkitForce; hoverAt = now(); }
+  }
+  function release() {
+    if (!held) return;
+    held = false; hover = 0; presses++; touches = [];
+    if (step === 'coins') { step = 'spoon'; tell('You let go. Hold the click again.'); }
+  }
+  if (MAC && !BLIND) {
+    block.addEventListener('webkitmouseforcewillbegin', function (e) { e.preventDefault(); });
+    block.addEventListener('mousedown', function (e) {
+      if (e.button) return;
+      e.preventDefault(); if (document.activeElement) document.activeElement.blur();
+      held = true; touches = [{ force: 1 }]; pull(e);
+    });
+    window.addEventListener('webkitmouseforcechanged', function (e) { if (held) e.preventDefault(); pull(e); });
+    window.addEventListener('mousemove', pull);
+    window.addEventListener('mouseup', release);
+    window.addEventListener('blur', release);
+    window.addEventListener('keydown', function (e) {   // the pointer is busy, so the other hand uses Space
+      if (e.key !== ' ' || !held) return;
+      e.preventDefault(); if (!e.repeat) space();
+    });
+  }
   function force() {
+    if (MAC && !held) touches = hover && now() - hoverAt < 1000 ? [{ force: hover }] : [];   // pressing, not clicked yet
     var f = 0;
     for (var i = 0; i < touches.length; i++) f += touches[i].force || 0;
     return f;
@@ -118,11 +154,26 @@ setTimeout(function () { if (!window.running) oops('the scale did not start'); }
     el.addEventListener('click', fn);
   }
   var tare = 0, wantZero = 0, offAt = 0, note = '', noteAt = 0, peak = 0, step = '', base = 0, coin = 0;
-  var COINS = [['€2', 42.5], ['€1', 37.5], ['50 cent', 39]];   // five of each
+  var COINS = [['five €2 coins', 42.5], ['five €1 coins', 37.5], ['five 50 cent coins', 39]];
+  if (MAC) COINS.unshift(['your iPhone 7 Plus', 188]);
+  function space() {                    // a finger is never still enough to read by itself, so Space says when
+    var v = last(500);
+    if (!v) { tell('Hold the click for a second first.'); return; }
+    if (!step) { tare = v.mean; peak = 0; note = ''; return; }
+    if (v.spread > .3) { tell('Too wobbly. Hold still and press Space again.'); return; }
+    if (step === 'spoon') { base = tare = v.mean; step = 'coins'; note = ''; return; }
+    learn(v.mean - base);
+  }
+  function learn(d) {
+    var k = COINS[coin][1] / d;
+    step = ''; tare = base; peak = 0;
+    if (d > .02 && (MAC ? k > 10 && k < 5000 : k > 150 && k < 900)) { keep(k); tell('Done. The scale is set.'); }
+    else tell('That reading looked wrong, so nothing changed. Please try again.');
+  }
   function tell(text) { note = text; noteAt = now(); }
   tap($('zero'), function () {
     if (step) { step = ''; tell('Setup cancelled.'); return; }
-    if (!touches.length) { tare = 0; peak = 0; tell('Zero works while a finger or a spoon is on the block.'); return; }
+    if (!touches.length) { tare = 0; peak = 0; tell(MAC ? 'Hold the click on the block, then press Space.' : 'Zero works while a finger or a spoon is on the block.'); return; }
     wantZero = now(); note = '';
   });
   tap($('tune'), function () {
@@ -140,17 +191,12 @@ setTimeout(function () { if (!window.running) oops('the scale did not start'); }
       if (v !== null) { base = v; step = 'coins'; buf = []; }
     } else if (step === 'coins' && on && f - base > .03) {
       v = steady(1500);
-      if (v !== null) {
-        var k = COINS[coin][1] / (v - base);
-        step = ''; tare = base; peak = 0;
-        if (k > 150 && k < 900) { keep(k); tell('Done. The scale is set to your coins.'); }
-        else tell('That reading looked wrong, so nothing changed. Check the coins and try again.');
-      }
+      if (v !== null) learn(v - base);
     }
   }
   function frame() {
     requestAnimationFrame(frame);
-    var on = touches.length > 0, f = force(), t = now(), v;
+    var f = force(), on = touches.length > 0, t = now(), v;
     if (f > 0) felt = true;
     buf.push({ t: t, f: f, on: on });
     while (buf[0].t < t - 2500) buf.shift();
@@ -161,24 +207,33 @@ setTimeout(function () { if (!window.running) oops('the scale did not start'); }
       if (v === null && t - wantZero > 1500) { v = last(300); v = v && v.mean; }   // a finger is never quite still
       if (v !== null) { tare = v; wantZero = 0; peak = 0; }
     } else wantZero = 0;
-    if (step) tune(on, f);
+    if (step && !MAC) tune(on, f);
 
-    var full = f >= .985, grams = on ? Math.max(0, (f - tare) * K) : 0;
+    var full = f >= LIMIT * .985, grams = on ? Math.max(0, (f - tare) * K) : 0;
     peak = Math.max(peak, grams);
     pos += (grams - pos) * .55;
     if (Math.abs(grams - pos) < .05) pos = grams;
     $('needle').setAttribute('transform', 'rotate(' + angle(pos).toFixed(2) + ' 160 156)');
-    var scale = 'scaleY(' + Math.min(1, f).toFixed(3) + ')';
+    var scale = 'scaleY(' + Math.min(1, f / LIMIT).toFixed(3) + ')';
     $('fill').style.webkitTransform = scale; $('fill').style.transform = scale;
-    put('big', Math.round(grams) + (full ? '+ g' : ' g'));
+    put('big', (MAC && !set && grams ? '~' : '') + Math.round(grams) + (full ? '+ g' : ' g'));
 
     var title, more = '';
-    if (step === 'spoon') { title = 'Rest the empty spoon here'; more = 'A metal spoon. Let go and keep it still.'; }
-    else if (step === 'coins') { title = 'Now add five ' + COINS[coin][0] + ' coins'; more = 'Put them in the spoon and let go. That is ' + COINS[coin][1] + ' g.'; }
-    else if (!('ontouchstart' in window)) { title = 'Open this on an iPhone'; more = 'It needs a 3D Touch screen: iPhone 6s to XS.'; }
+    if (BLIND) { title = 'Open this in Safari'; more = 'On a MacBook only Safari can feel the trackpad.'; }
+    else if (MAC && note && t - noteAt < 5000) title = note;
+    else if (MAC && step === 'spoon') { title = 'Click here and hold'; more = 'Keep one finger as light and still as you can, then press Space.'; }
+    else if (MAC && step === 'coins') { title = 'Now add ' + COINS[coin][0]; more = 'Set it on the trackpad beside your finger, keep the finger just as light, then press Space.'; }
+    else if (step === 'spoon') { title = 'Rest the empty spoon here'; more = 'A metal spoon. Let go and keep it still.'; }
+    else if (step === 'coins') { title = 'Now add ' + COINS[coin][0]; more = 'Put them in the spoon and let go. That is ' + COINS[coin][1] + ' g.'; }
+    else if (MAC && presses >= 3 && high - low < .02) { title = 'Clicks work, pressure does not'; more = 'In System Settings, Trackpad, turn on Force Click and haptic feedback.'; }
+    else if (MAC && full) { title = 'That is the limit'; more = 'Safari cannot report more than this.'; }
+    else if (MAC && on && tare) { title = 'Add weight'; more = 'The number shows only what you add. Keep the finger just as light.'; }
+    else if (MAC && on) { title = 'Press harder'; more = 'Weighing something? Keep holding, press Space for zero, then set it beside your finger.'; }
+    else if (MAC) { title = 'Click here and press'; more = 'Hold the click and slowly push the trackpad.' + (set ? '' : ' The grams are a guess until you set it with a known weight.'); }
+    else if (!('ontouchstart' in window)) { title = 'Open this on an iPhone or a MacBook'; more = 'It needs a 3D Touch screen (iPhone 6s to XS) or a Force Touch trackpad in Safari.'; }
     else if (!felt && (presses >= 2 || on && last(1500))) {
       title = 'Touch works, pressure does not';
-      more = 'Turn on 3D Touch in Settings, ' + (parseInt(IOS.slice(4), 10) < 13 ? 'General, Accessibility, 3D Touch.' : 'Accessibility, Touch, 3D & Haptic Touch.');
+      more = 'Turn on 3D Touch in Settings, ' + (/^iOS (\d|1[0-2])\./.test(IOS) ? 'General, Accessibility, 3D Touch.' : 'Accessibility, Touch, 3D & Haptic Touch.');
     } else if (note && t - noteAt < 5000) { title = note; }
     else if (full) { title = 'That is the limit'; more = 'The screen cannot feel more than this.'; }
     else if (wantZero) { title = 'Hold still'; }
@@ -186,7 +241,7 @@ setTimeout(function () { if (!window.running) oops('the scale did not start'); }
     else if (on) { title = 'Press harder'; more = 'Weighing something? Tap Zero, then add it.'; }
     else { title = 'Press here'; more = 'To weigh a thing, rest a metal spoon here, tap Zero and put the thing in the spoon.'; }
     put('title', title); put('more', more);
-    put('zero', step ? 'Cancel' : 'Zero'); put('tune', step ? 'Other coins' : 'Set with coins');
+    put('zero', step ? 'Cancel' : 'Zero'); put('tune', step ? 'Other weight' : MAC ? 'Set with a known weight' : 'Set with coins');
     put('foot', 'Peak ' + Math.round(peak) + ' g, sensor ' + f.toFixed(3) + ', ' + (IOS ? IOS + ', ' : '') + VERSION);
     window.running = true;
   }
